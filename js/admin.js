@@ -31,7 +31,7 @@ function makeEditor(selector, folder) {
   quill.getModule('toolbar').addHandler('image', () => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/*';
+    input.accept = 'image/jpeg,image/png,image/webp';
     input.onchange = async () => {
       const file = input.files[0];
       if (!file) return;
@@ -43,7 +43,7 @@ function makeEditor(selector, folder) {
         quill.insertEmbed(range.index, 'image', url);
         quill.setSelection(range.index + 1);
       } catch (err) {
-        console.error(err);
+
         quill.deleteText(range.index, ' جارٍ رفع الصورة… '.length);
         showAlert(adminAlert, 'تعذّر رفع الصورة داخل النص.');
       }
@@ -61,9 +61,26 @@ function initEditors() {
 }
 
 // ================= المصادقة =================
+let authVersion = 0;
 async function refreshAuthUI() {
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) {
+  const version = ++authVersion;
+  adminView.classList.add('hidden');
+  document.getElementById('who').textContent = '';
+  let session;
+  try {
+    const result = await sb.auth.getSession();
+    if (result.error) throw result.error;
+    session = result.data.session;
+  } catch {
+    if (version === authVersion) {
+      loginView.classList.remove('hidden');
+      showAlert(loginAlert, 'تعذّر التحقق من الجلسة. أعد المحاولة.');
+    }
+    return;
+  }
+  const allowed = session && await hasHostAccess(sb);
+  if (version !== authVersion) return;
+  if (allowed) {
     loginView.classList.add('hidden');
     adminView.classList.remove('hidden');
     initEditors();
@@ -73,6 +90,7 @@ async function refreshAuthUI() {
   } else {
     adminView.classList.add('hidden');
     loginView.classList.remove('hidden');
+    if (session) showAlert(loginAlert, 'تعذّر تأكيد صلاحية الإدارة. سجّل الدخول بحساب الهوست أو تواصل مع المسؤول.');
   }
 }
 
@@ -86,15 +104,17 @@ document.getElementById('login-btn').addEventListener('click', async () => {
   const btn = document.getElementById('login-btn');
   btn.disabled = true;
   btn.textContent = 'جارٍ الدخول…';
-  const { error } = await sb.auth.signInWithPassword({ email, password });
-  btn.disabled = false;
-  btn.textContent = 'دخول';
-  if (error) {
-    showAlert(loginAlert, 'بيانات الدخول غير صحيحة. تأكد من البريد وكلمة المرور.');
-    console.error(error);
-    return;
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    await refreshAuthUI();
+  } catch {
+    showAlert(loginAlert, 'تعذّر الدخول. تأكد من البيانات والاتصال.');
+  } finally {
+    document.getElementById('password').value = '';
+    btn.disabled = false;
+    btn.textContent = 'دخول';
   }
-  refreshAuthUI();
 });
 
 document.getElementById('password').addEventListener('keydown', (e) => {
@@ -102,15 +122,25 @@ document.getElementById('password').addEventListener('keydown', (e) => {
 });
 
 document.getElementById('logout-btn').addEventListener('click', async () => {
-  await sb.auth.signOut();
-  refreshAuthUI();
+  ++authVersion;
+  adminView.classList.add('hidden');
+  try {
+    const { error } = await sb.auth.signOut();
+    if (error) throw error;
+    await refreshAuthUI();
+  } catch {
+    loginView.classList.remove('hidden');
+    showAlert(loginAlert, 'تعذّر تأكيد تسجيل الخروج. لا تترك الجهاز قبل إغلاق الجلسة.');
+  }
 });
 
-sb.auth.onAuthStateChange(() => refreshAuthUI());
+// Run after the Supabase auth callback has released its lock.
+sb.auth.onAuthStateChange(() => { setTimeout(refreshAuthUI, 0); });
 
 // ================= رفع الصور =================
 async function uploadImage(file, folder) {
-  const ext = file.name.split('.').pop().toLowerCase();
+  const ext = await imageExtension(file);
+  if (!ext) throw new Error('Invalid image');
   const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
   const { error } = await sb.storage.from(IMAGES_BUCKET).upload(path, file, {
     cacheControl: '3600',
@@ -192,15 +222,32 @@ function refreshArticlePreview() {
 }
 
 // عند اختيار ملفات: تُضاف للقائمة بدل ما تستبدلها
-document.getElementById('ev-image').addEventListener('change', (e) => {
-  pendingEventFiles = pendingEventFiles.concat(Array.from(e.target.files));
-  e.target.value = ''; // يسمح باختيار نفس الملف مرة ثانية لو حُذف
+async function validatedSelection(input) {
+  const files = Array.from(input.files);
+  input.value = '';
+  try {
+    const types = await Promise.all(files.map(imageExtension));
+    if (types.every(Boolean)) return files;
+  } catch {
+    // Reject unreadable files before creating preview URLs.
+  }
+  showAlert(adminAlert, 'اختر صور JPEG أو PNG أو WebP بحجم ٥ ميجابايت أو أقل لكل صورة.');
+  return [];
+}
+
+document.getElementById('ev-image').addEventListener('change', async (e) => {
+  const batch = authVersion;
+  const files = await validatedSelection(e.target);
+  if (batch !== authVersion) return;
+  pendingEventFiles = pendingEventFiles.concat(files);
   refreshEventPreview();
 });
 
-document.getElementById('ar-image').addEventListener('change', (e) => {
-  pendingArticleFiles = pendingArticleFiles.concat(Array.from(e.target.files));
-  e.target.value = '';
+document.getElementById('ar-image').addEventListener('change', async (e) => {
+  const batch = authVersion;
+  const files = await validatedSelection(e.target);
+  if (batch !== authVersion) return;
+  pendingArticleFiles = pendingArticleFiles.concat(files);
   refreshArticlePreview();
 });
 
@@ -225,7 +272,7 @@ async function loadAdminEvents() {
   const { data, error } = await sb.from('events').select('*').order('event_date', { ascending: false });
   if (error) {
     list.innerHTML = '<div class="empty-state">تعذّر التحميل.</div>';
-    console.error(error);
+
     return;
   }
   if (!data.length) {
@@ -266,7 +313,7 @@ function startEditEvent(ev) {
   document.getElementById('ev-title').value = ev.title || '';
   document.getElementById('ev-date').value = ev.event_date || '';
   document.getElementById('ev-location').value = ev.location || '';
-  if (evEditor) evEditor.root.innerHTML = ev.description || '';
+  if (evEditor) evEditor.root.innerHTML = cleanRichText(ev.description);
   document.getElementById('ev-image').value = '';
   editingEventImages = ev.images && ev.images.length ? ev.images.slice() : (ev.image_url ? [ev.image_url] : []);
   pendingEventFiles = [];
@@ -294,7 +341,7 @@ document.getElementById('ev-save').addEventListener('click', async () => {
   const title = document.getElementById('ev-title').value.trim();
   const event_date = document.getElementById('ev-date').value;
   const location = document.getElementById('ev-location').value.trim();
-  const description = (evEditor && evEditor.getText().trim()) ? evEditor.root.innerHTML : '';
+  const description = (evEditor && evEditor.getText().trim()) ? cleanRichText(evEditor.root.innerHTML) : '';
 
   if (!title || !event_date) {
     showAlert(adminAlert, 'العنوان والتاريخ مطلوبان.');
@@ -327,7 +374,7 @@ document.getElementById('ev-save').addEventListener('click', async () => {
     resetEventForm();
     loadAdminEvents();
   } catch (err) {
-    console.error(err);
+
     showAlert(adminAlert, 'صار خطأ أثناء الحفظ. تأكد من إنشاء حاوية الصور وصلاحيات الجدول ثم أعد المحاولة.');
   } finally {
     btn.disabled = false;
@@ -339,7 +386,7 @@ async function deleteEvent(ev) {
   if (!confirm(`متأكد من حذف النشاط «${ev.title}»؟ الحذف نهائي.`)) return;
   const { error } = await sb.from('events').delete().eq('id', ev.id);
   if (error) {
-    console.error(error);
+
     showAlert(adminAlert, 'تعذّر الحذف. أعد المحاولة.');
     return;
   }
@@ -354,7 +401,7 @@ async function loadAdminArticles() {
   const { data, error } = await sb.from('articles').select('*').order('published_at', { ascending: false });
   if (error) {
     list.innerHTML = '<div class="empty-state">تعذّر التحميل — تأكد من إنشاء جدول المقالات (راجع supabase_setup.sql).</div>';
-    console.error(error);
+
     return;
   }
   if (!data.length) {
@@ -393,7 +440,7 @@ async function loadAdminArticles() {
 function startEditArticle(a) {
   document.getElementById('article-id').value = a.id;
   document.getElementById('ar-title').value = a.title || '';
-  if (arEditor) arEditor.root.innerHTML = a.content || '';
+  if (arEditor) arEditor.root.innerHTML = cleanRichText(a.content);
   document.getElementById('ar-image').value = '';
   editingArticleImages = a.images && a.images.length ? a.images.slice() : (a.image_url ? [a.image_url] : []);
   pendingArticleFiles = [];
@@ -419,7 +466,7 @@ document.getElementById('ar-cancel').addEventListener('click', resetArticleForm)
 document.getElementById('ar-save').addEventListener('click', async () => {
   const id = document.getElementById('article-id').value;
   const title = document.getElementById('ar-title').value.trim();
-  const content = (arEditor && arEditor.getText().trim()) ? arEditor.root.innerHTML : '';
+  const content = (arEditor && arEditor.getText().trim()) ? cleanRichText(arEditor.root.innerHTML) : '';
 
   if (!title || !content) {
     showAlert(adminAlert, 'العنوان والمحتوى مطلوبان.');
@@ -452,7 +499,7 @@ document.getElementById('ar-save').addEventListener('click', async () => {
     resetArticleForm();
     loadAdminArticles();
   } catch (err) {
-    console.error(err);
+
     showAlert(adminAlert, 'صار خطأ أثناء النشر. تأكد من إنشاء جدول المقالات وحاوية الصور ثم أعد المحاولة.');
   } finally {
     btn.disabled = false;
@@ -464,7 +511,7 @@ async function deleteArticle(a) {
   if (!confirm(`متأكد من حذف المقال «${a.title}»؟ الحذف نهائي.`)) return;
   const { error } = await sb.from('articles').delete().eq('id', a.id);
   if (error) {
-    console.error(error);
+
     showAlert(adminAlert, 'تعذّر الحذف. أعد المحاولة.');
     return;
   }
@@ -503,7 +550,7 @@ document.getElementById('ev-preview').addEventListener('click', () => {
   const title = document.getElementById('ev-title').value.trim() || '(بدون عنوان)';
   const event_date = document.getElementById('ev-date').value;
   const location = document.getElementById('ev-location').value.trim();
-  const description = (evEditor && evEditor.getText().trim()) ? evEditor.root.innerHTML : '';
+  const description = (evEditor && evEditor.getText().trim()) ? cleanRichText(evEditor.root.innerHTML) : '';
   const images = previewImages(editingEventImages, pendingEventFiles);
 
   const html = `
@@ -520,7 +567,7 @@ document.getElementById('ev-preview').addEventListener('click', () => {
 // معاينة المقال
 document.getElementById('ar-preview').addEventListener('click', () => {
   const title = document.getElementById('ar-title').value.trim() || '(بدون عنوان)';
-  const content = (arEditor && arEditor.getText().trim()) ? arEditor.root.innerHTML : '';
+  const content = (arEditor && arEditor.getText().trim()) ? cleanRichText(arEditor.root.innerHTML) : '';
   const images = previewImages(editingArticleImages, pendingArticleFiles);
   const dateStr = formatDateAr(new Date().toISOString().slice(0, 10));
 
@@ -680,6 +727,13 @@ document.getElementById('sc-save').addEventListener('click', async () => {
   btn.textContent = 'جارٍ الحفظ…';
 
   try {
+    for (const id of ['sc-register-url', 'sc-footer-x', 'sc-footer-linkedin']) {
+      const value = document.getElementById(id).value.trim();
+      if (value && value !== '#' && !publicLink(value)) {
+        showAlert(adminAlert, 'تأكد من صحة روابط التسجيل والتواصل قبل الحفظ.');
+        return;
+      }
+    }
     // تجميع القيم
     const valuesInput = document.getElementById('sc-about-values').value;
     const valuesArr = valuesInput.split(/[،,]/).map((v) => v.trim()).filter(Boolean);
@@ -725,8 +779,8 @@ document.getElementById('sc-save').addEventListener('click', async () => {
 
     showAlert(adminAlert, `تم حفظ محتوى الموقع بنجاح (${savedCount} حقل).`, true);
   } catch (err) {
-    console.error(err);
-    showAlert(adminAlert, 'تعذّر الحفظ: ' + (err.message || err.hint || 'خطأ غير معروف'));
+
+    showAlert(adminAlert, 'تعذّر إكمال الحفظ. تحقق من الاتصال والصلاحيات ثم راجع القيم.');
   } finally {
     btn.disabled = false;
     btn.textContent = 'حفظ جميع التعديلات';

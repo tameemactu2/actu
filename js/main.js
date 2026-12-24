@@ -13,7 +13,7 @@ async function loadEvents() {
 
   if (error) {
     eventsGrid.innerHTML = `<div class="empty-state">تعذّر تحميل الأنشطة حالياً. حاول تحديث الصفحة.</div>`;
-    console.error(error);
+    console.error('تعذّر تحميل المحتوى.');
     return;
   }
   allEvents = data || [];
@@ -83,7 +83,7 @@ async function loadArticles() {
 
   if (error || !data || !data.length) {
     articlesGrid.innerHTML = `<div class="empty-state" style="color: rgba(244,244,241,0.6);">ما نُشرت مقالات بعد.</div>`;
-    if (error) console.error(error);
+    if (error) console.error('تعذّر تحميل المحتوى.');
     return;
   }
   allArticles = data;

@@ -6,9 +6,9 @@
 
   const c = await loadSiteContent(['register_url', 'register_label', 'register_enabled']);
 
-  const url = (c.register_url || '').trim();
+  const url = publicLink(c.register_url);
   const label = (c.register_label || '').trim() || 'سجّل معنا';
-  const enabled = c.register_enabled !== '0' && /^https?:\/\//i.test(url);
+  const enabled = c.register_enabled !== '0' && Boolean(url);
 
   els.forEach((el) => {
     if (!enabled) {
