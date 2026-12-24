@@ -75,6 +75,15 @@ const hostTeam = (() => {
     try {
       const {data:{session}} = await sb.auth.getSession();
       if (!session || current !== generation) return;
+      const existing = await sb.rpc('asc_grant',{address:email, requested_role:role, invited_id:null});
+      if (current !== generation) return;
+      if (existing.error) throw Error();
+      if (existing.data === true) {
+        form.reset();
+        notice.textContent = 'تم تحديث صلاحية الحساب الموجود.';
+        await load();
+        return;
+      }
       const response = await fetch('/api/host-invite',{
         method:'POST',redirect:'error',
         headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
@@ -94,7 +103,14 @@ const hostTeam = (() => {
   };
 
   // Passwordless access for invited users only. Never create accounts here.
-  if (location.origin === 'https://asc-ksu.com') link.classList.remove('hidden');
+  if (location.origin === 'https://asc-ksu.com') {
+    void (async () => {
+      try {
+        const ready = await sb.rpc('asc_access_ready');
+        if (ready.data === true) link.classList.remove('hidden');
+      } catch { /* Keep password login available during rollout. */ }
+    })();
+  }
   link.onclick = async () => {
     const email = el('email');
     if (!email.value.trim() || !email.checkValidity()) {

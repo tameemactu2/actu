@@ -40,18 +40,18 @@ end $$;
 set fixture.uid='00000000-0000-4000-8000-000000000001';
 select asc_grant('editor@example.invalid','articles');
 set fixture.uid='00000000-0000-4000-8000-000000000002';
-do $ begin
+do $$ begin
  insert into public.articles(id) values (61);
  delete from public.events where id=60;
  if found then raise exception 'events delete'; end if;
  update public.events set label='test' where id=60;
  if found then raise exception 'events update'; end if;
-end $;
+end $$;
 set fixture.uid='00000000-0000-4000-8000-000000000001';
 select asc_grant('editor@example.invalid','full');
 set fixture.uid='00000000-0000-4000-8000-000000000002';
 insert into public.site_content values (61);
-do $ begin if asc_owner() then raise exception 'full is not owner'; end if; end $;
+do $$ begin if asc_owner() then raise exception 'full is not owner'; end if; end $$;
 set fixture.uid='00000000-0000-4000-8000-000000000001';
 select asc_revoke('00000000-0000-4000-8000-000000000002');
 set fixture.uid='00000000-0000-4000-8000-000000000002';

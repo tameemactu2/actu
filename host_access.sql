@@ -15,7 +15,7 @@ create table asc_private.hosts (
 revoke all on all tables in schema asc_private from public, anon, authenticated;
 alter table asc_private.owner enable row level security;
 alter table asc_private.hosts enable row level security;
-do $bootstrap$
+do $bootstrap$$
 declare principal uuid := 'REPLACE_WITH_VERIFIED_OWNER_UUID';
 begin
   if not exists (select from auth.users where id=principal and email_confirmed_at is not null
@@ -23,7 +23,7 @@ begin
     raise exception 'Verified owner required';
   end if;
   insert into asc_private.owner(uid) values(principal);
-end $bootstrap$;
+end $bootstrap$$;
 
 create function public.asc_owner() returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -74,11 +74,11 @@ end $$;
 revoke all on function public.asc_owner(),public.asc_hosts(),public.asc_grant(text,text,uuid),public.asc_revoke(uuid) from public,anon;
 grant execute on function public.asc_owner(),public.asc_hosts(),public.asc_grant(text,text,uuid),public.asc_revoke(uuid) to authenticated;
 create function public.asc_role() returns text
-language sql stable security definer set search_path = '' as $
+language sql stable security definer set search_path = '' as $$
  select case when public.asc_owner() then 'owner'
    when public.is_host() then (select access_role from asc_private.hosts where uid=auth.uid())
    else null end
-$;
+$$;
 revoke all on function public.asc_role() from public,anon;
 grant execute on function public.asc_role() to authenticated;
 
@@ -107,4 +107,7 @@ create policy asc_section_update on storage.objects as restrictive
  for update to authenticated using (bucket_id <> 'event-images' or (select public.asc_role()) in ('owner','full')) with check (bucket_id <> 'event-images' or (select public.asc_role()) in ('owner','full'));
 create policy asc_section_delete on storage.objects as restrictive
  for delete to authenticated using (bucket_id <> 'event-images' or (select public.asc_role()) in ('owner','full'));
+create function public.asc_access_ready() returns boolean
+language sql stable security invoker set search_path = '' as $$ select true $$;
+grant execute on function public.asc_access_ready() to anon,authenticated;
 commit;
