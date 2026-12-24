@@ -64,6 +64,7 @@ function initEditors() {
 let authVersion = 0;
 async function refreshAuthUI() {
   const version = ++authVersion;
+  if (typeof hostTeam !== 'undefined') hostTeam.reset();
   adminView.classList.add('hidden');
   document.getElementById('who').textContent = '';
   let session;
@@ -80,13 +81,39 @@ async function refreshAuthUI() {
   }
   const allowed = session && await hasHostAccess(sb);
   if (version !== authVersion) return;
+  let role = null;
+  if (allowed && typeof hostTeam !== 'undefined') {
+    try {
+      const result = await sb.rpc('asc_role');
+      if (version !== authVersion) return;
+      // Before the manual migration only the existing is_host gate is available.
+      role = result.error?.code === 'PGRST202' ? 'legacy' : result.data;
+    } catch { role = null; }
+    if (version !== authVersion) return;
+    if (!['owner','full','articles','events','legacy'].includes(role)) {
+      loginView.classList.remove('hidden');
+      showAlert(loginAlert,'تعذر تأكيد صلاحيات الأقسام. أعد تحميل الصفحة.');
+      return;
+    }
+  }
   if (allowed) {
     loginView.classList.add('hidden');
     adminView.classList.remove('hidden');
+    if (role === 'owner') void hostTeam.load();
+    const limited = role === 'events' || role === 'articles';
+    const tabs = Array.from(document.querySelectorAll('.admin-tabs .filter-btn'));
+    for (const btn of tabs) {
+      const blocked = limited && btn.dataset.tab !== role + '-tab';
+      btn.classList.toggle('hidden', blocked);
+      btn.disabled = blocked;
+    }
+    if (tabs.length && !tabs.some(b => !b.disabled && b.classList.contains('active'))) {
+      tabs.find(b => !b.disabled)?.click();
+    }
     initEditors();
     document.getElementById('who').textContent = session.user.email;
-    loadAdminEvents();
-    loadAdminArticles();
+    if (role !== 'articles') loadAdminEvents();
+    if (role !== 'events') loadAdminArticles();
   } else {
     adminView.classList.add('hidden');
     loginView.classList.remove('hidden');

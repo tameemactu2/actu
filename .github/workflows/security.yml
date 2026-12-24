@@ -16,7 +16,7 @@ jobs:
         run: |
           set -eu
           for file in js/*.js; do node --check "$file"; done
-          node --test tests/security.test.cjs
+          node --test tests/*.test.cjs
       - name: Exercise RLS in an ephemeral PostgreSQL cluster
         shell: bash
         run: |
@@ -29,3 +29,5 @@ jobs:
           trap 'pg_ctl -D "$scratch/db" -m fast -w stop' EXIT
           createdb asc_disposable_test
           psql -X -v ON_ERROR_STOP=1 -d asc_disposable_test -f tests/rls.sql
+          sed 's/REPLACE_WITH_VERIFIED_OWNER_UUID/00000000-0000-4000-8000-000000000001/' host_access.sql > tests/team-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -d asc_disposable_test -f tests/team.sql
