@@ -15,7 +15,7 @@ create table asc_private.hosts (
 revoke all on all tables in schema asc_private from public, anon, authenticated;
 alter table asc_private.owner enable row level security;
 alter table asc_private.hosts enable row level security;
-do $bootstrap$$
+do $bootstrap$
 declare principal uuid := 'REPLACE_WITH_VERIFIED_OWNER_UUID';
 begin
   if not exists (select from auth.users where id=principal and email_confirmed_at is not null
@@ -23,7 +23,7 @@ begin
     raise exception 'Verified owner required';
   end if;
   insert into asc_private.owner(uid) values(principal);
-end $bootstrap$$;
+end $bootstrap$;
 
 create function public.asc_owner() returns boolean
 language sql stable security definer set search_path = '' as $$
