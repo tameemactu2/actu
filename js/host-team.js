@@ -2,6 +2,7 @@ const hostTeam = (() => {
   const el = id => document.getElementById(id);
   const box = el('host-team'), list = el('host-list'), form = el('host-invite');
   const notice = el('host-notice'), link = el('host-link');
+  const labels = {events:'مسؤول الأنشطة',articles:'مسؤول المقالات',full:'هوست كامل'};
   let generation = 0;
   function reset() {
     generation++;
@@ -44,7 +45,16 @@ const hostTeam = (() => {
             if (current === generation) notice.textContent = 'تعذّر تأكيد سحب الصلاحية. حدّث الصفحة.';
           } finally { revoke.disabled = false; }
         };
-        row.append(email,entry.confirmed ? 'مفعّل' : 'بانتظار تأكيد البريد',revoke);
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'btn btn-outline-teal btn-sm';
+        edit.textContent = 'تغيير الصلاحية';
+        edit.onclick = () => {
+          el('invite-email').value = entry.address;
+          el('invite-role').value = entry.access_role;
+          el('invite-role').focus();
+        };
+        row.append(email,labels[entry.access_role],entry.confirmed ? 'مفعّل' : 'بانتظار تأكيد البريد',edit,revoke);
         list.append(row);
       }
     } catch {
@@ -54,9 +64,11 @@ const hostTeam = (() => {
 
   form.onsubmit = async event => {
     event.preventDefault();
+    const role = el('invite-role').value;
+    if (!Object.hasOwn(labels,role)) return;
     const email = el('invite-email').value.trim().toLowerCase();
     const button = form.querySelector('button');
-    if (button.disabled || !confirm('منح صلاحيات إدارة المحتوى والحذف إلى ' + email + '؟ إذا ما عنده حساب بنرسل له دعوة بالبريد.')) return;
+    if (button.disabled || !confirm('منح صلاحية «' + labels[role] + '» بما فيها الحذف إلى ' + email + '؟ إذا ما عنده حساب بنرسل له دعوة بالبريد.')) return;
     const current = generation;
     button.disabled = true;
     notice.textContent = 'جارٍ التحقق من الحساب…';
@@ -66,7 +78,7 @@ const hostTeam = (() => {
       const response = await fetch('/api/host-invite',{
         method:'POST',redirect:'error',
         headers:{Authorization:'Bearer '+session.access_token,'Content-Type':'application/json'},
-        body:JSON.stringify({email})
+        body:JSON.stringify({email,role})
       });
       const result = await response.json();
       if (current !== generation) return;

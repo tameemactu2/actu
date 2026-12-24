@@ -6,6 +6,8 @@ module.exports = async (req, res) => {
   if (req.method !== 'POST') return finish(405, 'method');
   const auth = req.headers.authorization || '';
   if (!/^Bearer [^\s]+$/.test(auth)) return finish(401, 'login');
+  const role = req.body?.role;
+  if (!['events','articles','full'].includes(role)) return finish(400,'role');
   const email = req.body?.email;
   if (typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return finish(400, 'invalid');
@@ -20,7 +22,7 @@ module.exports = async (req, res) => {
     const owner = await post('/rest/v1/rpc/asc_owner',caller,{});
     if (!owner.ok || await owner.json() !== true) return finish(403,'denied');
     const grant = async id => {
-      const r = await post('/rest/v1/rpc/asc_grant',caller,{address:email,invited_id:id});
+      const r = await post('/rest/v1/rpc/asc_grant',caller,{address:email,requested_role:role,invited_id:id});
       if (!r.ok) throw Error('grant');
       return await r.json() === true;
     };

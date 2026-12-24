@@ -19,11 +19,12 @@ test('only a verified owner can invite, and activation uses caller permissions',
     if(path.endsWith('/asc_owner'))return Response.json(owner);
     return Response.json(existing || JSON.parse(opt.body).invited_id==='fake-id');
   });
-  const req={method:'POST',headers:{authorization:'Bearer test-user'},body:{email:'user@example.invalid'}};
+  const req={method:'POST',headers:{authorization:'Bearer test-user'},body:{role:'events',email:'user@example.invalid'}};
   const res={setHeader(){},status(code){this.code=code;return this},json(data){return data.code}};
   assert.equal(await invite(req,res),'denied');
   assert.equal(calls.length,1);
   owner=true;
+  assert.equal(await invite({...req,body:{...req.body,role:'owner'}},res),'role');
   assert.equal(await invite(req,res),'invited');
   existing=true;
   assert.equal(await invite(req,res),'existing');

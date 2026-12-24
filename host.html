@@ -92,12 +92,21 @@
 
       <details class="admin-panel hidden" id="host-team">
         <summary style="cursor:pointer;font-weight:700;color:var(--petrol)">إدارة الهوست</summary>
-        <p>لصاحب الحساب الأساسي فقط. الهوست يقدر يضيف ويعدّل ويحذف الأنشطة والمقالات والصور ويعدّل محتوى الموقع.</p>
+        <p>لصاحب الحساب الأساسي فقط. كل مسؤول يقدر يضيف ويعدّل ويحذف في قسمه ويرفع صوره. الهوست الكامل يقدر يعدّل كل الأقسام ومحتوى الموقع.</p>
         <form id="host-invite">
           <div class="field"><label for="invite-email">بريد الهوست</label>
             <input type="email" dir="ltr" id="invite-email" required maxlength="254" placeholder="name@example.com" autocomplete="off">
           </div>
-          <button class="btn btn-green" type="submit" style="color:var(--petrol)">إضافة هوست</button>
+          <div class="field">
+            <label for="invite-role">الصلاحية</label>
+            <select id="invite-role" required>
+              <option value="" selected disabled>اختر قسمًا</option>
+              <option value="events">مسؤول الأنشطة</option>
+              <option value="articles">مسؤول المقالات</option>
+              <option value="full">هوست كامل</option>
+            </select>
+          </div>
+          <button class="btn btn-green" type="submit" style="color:var(--petrol)">منح الصلاحية</button>
         </form>
         <p id="host-notice" role="status" aria-live="polite"></p>
         <ul id="host-list" style="padding:0;list-style:none"></ul>
