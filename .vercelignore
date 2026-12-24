@@ -1,0 +1,4 @@
+*.sql
+*.md
+tests/
+.github/

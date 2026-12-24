@@ -12,7 +12,7 @@ async function loadSiteContent(keys) {
     (data || []).forEach((r) => (map[r.key] = r.value));
     return map;
   } catch (err) {
-    console.error('تعذّر تحميل محتوى الموقع:', err);
+    console.error('تعذّر تحميل محتوى الموقع.');
     return {};
   }
 }
@@ -24,21 +24,15 @@ function fillText(id, value) {
   if (el) el.textContent = value;
 }
 
-function fillHtml(id, value) {
-  if (value == null) return;
-  const el = document.getElementById(id);
-  if (el) el.innerHTML = value;
-}
-
 // تعبئة رابط href
 function fillLink(id, value) {
   if (value == null) return;
   const el = document.getElementById(id);
-  if (el) el.setAttribute('href', value);
+  if (el) el.setAttribute('href', publicLink(value) || '#');
 }
 
 function fillMailto(id, value) {
   if (value == null) return;
   const el = document.getElementById(id);
-  if (el) el.setAttribute('href', 'mailto:' + value);
+  if (el && /^[^\s?&#%]+@[^\s?&#%]+$/.test(value)) el.setAttribute('href', 'mailto:' + value);
 }

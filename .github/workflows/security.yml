@@ -1,0 +1,31 @@
+name: Club security checks
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  offline-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Check syntax and run synthetic tests
+        run: |
+          set -eu
+          for file in js/*.js; do node --check "$file"; done
+          node --test tests/security.test.cjs
+      - name: Exercise RLS in an ephemeral PostgreSQL cluster
+        shell: bash
+        run: |
+          set -euo pipefail
+          export PATH="$(pg_config --bindir):$PATH"
+          scratch="$(mktemp -d)"
+          export PGHOST="$scratch"
+          initdb -D "$scratch/db" --auth-local=trust --auth-host=reject > /dev/null
+          pg_ctl -D "$scratch/db" -o "-c listen_addresses='' -k $scratch" -l "$scratch/pg.log" -w start
+          trap 'pg_ctl -D "$scratch/db" -m fast -w stop' EXIT
+          createdb asc_disposable_test
+          psql -X -v ON_ERROR_STOP=1 -d asc_disposable_test -f tests/rls.sql

@@ -7,7 +7,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
+          "value": "default-src 'self'; script-src 'self' 'sha256-4sR4lC8rUFaby8y0ba/iDUXFLDd1F8lC1pFPUxd+ciI=' 'sha256-7m0ks8TD1CDGvWtEZKuvFUu+PRsPS0eQrDKnBntwaPY=' 'sha256-cScLjLX2gfr8T5IqvQ86wsiNUqh9GuAnVWzMz89xv/I=' 'sha256-fL1oX6U0AJHVq+COe+eLoiC00GDcyxoP+rIL/E5p36o=' 'sha256-y6Z97KVeUifWm9TvnnC/y6De62cbfVUONdNpw3/7Sh0=' 'sha256-zfPPLmEr3bjGfM8F7npyJIymHhYCUnDGi5oDp7zjgOI=' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://bldrfbuulyrmfkrjiqsa.supabase.co wss://bldrfbuulyrmfkrjiqsa.supabase.co; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; upgrade-insecure-requests"
         },
         {
           "key": "X-Content-Type-Options",
@@ -37,6 +37,14 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
         }
       ]
     },
@@ -46,6 +54,14 @@
         {
           "key": "X-Robots-Tag",
           "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
         }
       ]
     },
