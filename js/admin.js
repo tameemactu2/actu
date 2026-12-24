@@ -64,6 +64,7 @@ function initEditors() {
 let authVersion = 0;
 async function refreshAuthUI() {
   const version = ++authVersion;
+  if (typeof hostTeam !== 'undefined') hostTeam.reset();
   adminView.classList.add('hidden');
   document.getElementById('who').textContent = '';
   let session;
@@ -83,6 +84,7 @@ async function refreshAuthUI() {
   if (allowed) {
     loginView.classList.add('hidden');
     adminView.classList.remove('hidden');
+    if (typeof hostTeam !== 'undefined') void hostTeam.load();
     initEditors();
     document.getElementById('who').textContent = session.user.email;
     loadAdminEvents();
